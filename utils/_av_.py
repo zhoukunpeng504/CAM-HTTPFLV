@@ -119,8 +119,8 @@ def av_function(cam_url, redis_url,
                 _out_stream = output.add_stream(codec_name='h264',
                                                 rate=stream.codec_context.framerate
                                                 )
-                _out_stream.width = 1920
-                _out_stream.height = 1080
+                _out_stream.width = stream.width   if  stream.width<=1920 else 1920
+                _out_stream.height = stream.height if  stream.height<=1080 else 1080
                 need_encode = True
             else:
                 _out_stream = output.add_stream(codec_name=code_name,
