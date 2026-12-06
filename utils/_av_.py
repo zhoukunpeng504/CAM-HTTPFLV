@@ -119,8 +119,12 @@ def av_function(cam_url, redis_url,
                 _out_stream = output.add_stream(codec_name='h264',
                                                 rate=stream.codec_context.framerate
                                                 )
-                _out_stream.width = stream.width   if  stream.width<=1920 else 1920
-                _out_stream.height = stream.height if  stream.height<=1080 else 1080
+                # _out_stream.width = stream.width   if  stream.width<=1920 else 1920
+                # _out_stream.height = stream.height if  stream.height<=1080 else 1080
+                scale = min(1.0, 1920 / stream.width,
+                            1080 / stream.height)
+                _out_stream.width = int(stream.width * scale / 2) * 2
+                _out_stream.height = int(stream.height * scale / 2) * 2
                 need_encode = True
             else:
                 _out_stream = output.add_stream(codec_name=code_name,
@@ -131,22 +135,31 @@ def av_function(cam_url, redis_url,
 
             _out_stream.time_base = fractions.Fraction(1, 1000) #'1/1000'
             # time_base对齐
-
-            _out_stream.codec_context.options = {"level": '41',
-                                    #'Profile': 'High',
-                                    'tune': 'zerolatency',
-                                    'preset': 'ultrafast',
-                                    'crf': '10',
-                                    'threads': '10',
-                                    # 'color_primaries': str(color_primaries),
-                                    # 'color_range': str(color_range),
-                                    # 'color_trc': str(color_trc),
-                                    # 'colorspace': str(colorspace),
-                                    #'profile': 'baseline', # output_kw_params['video']['profile'],  # '3', # str(profile).lower(),
-                                    'rc': "vbr",
-                                    #'annexb': '0'
-                                    # 'rgb_mode': "1"
-                                    }
+            _out_stream.codec_context.options = {
+                'level': '41',
+                'tune': 'zerolatency',
+                'preset': 'ultrafast',
+                'crf': '10',
+                'threads': '10',
+                'rc': 'vbr',
+                'g': '50',  # GOP = 2 seconds (25 FPS)
+                'bf': '0',  # Disable B-frames
+            }
+            # _out_stream.codec_context.options = {"level": '41',
+            #                         #'Profile': 'High',
+            #                         'tune': 'zerolatency',
+            #                         'preset': 'ultrafast',
+            #                         'crf': '10',
+            #                         'threads': '10',
+            #                         # 'color_primaries': str(color_primaries),
+            #                         # 'color_range': str(color_range),
+            #                         # 'color_trc': str(color_trc),
+            #                         # 'colorspace': str(colorspace),
+            #                         #'profile': 'baseline', # output_kw_params['video']['profile'],  # '3', # str(profile).lower(),
+            #                         'rc': "vbr",
+            #                         #'annexb': '0'
+            #                         # 'rgb_mode': "1"
+            #                         }
             if audio:
                 print("audio time base", audio.time_base,audio.codec_context, audio.codec_context.rate,
                       audio.codec_context.layout.name)
