@@ -26,6 +26,7 @@ This documentation briefly introduces supported video formats, core functionalit
     - [Install via Docker (Recommended)](#install-via-docker-recommended)
     - [Install from Source](#install-from-source)
   - [Optional Authentication](#optional-authentication)
+  - [API Reference](#api-reference)
   - [Live Streaming via HTTP-FLV](#live-streaming-via-http-flv)
   - [Snapshot Capture](#snapshot-capture)
     - [RTSP Snapshot Example](#rtsp-snapshot-example)
@@ -208,6 +209,80 @@ a JPEG. Generate a fresh signed URL for each new request or reconnect when the o
 timestamp is outside the allowed window. A missing or invalid authentication parameter,
 an out-of-window timestamp, or a mismatched signature returns HTTP **403** with the
 response body `403`.
+
+
+
+
+## API Reference
+
+### Endpoints
+
+| Endpoint | Method | Description | Response Content-Type |
+| --- | --- | --- | --- |
+| `http://<host>:8005/` | GET | Convert a camera stream to HTTP-FLV | `video/x-flv` |
+| `http://<host>:8006/snapshot` | GET, POST | Capture a snapshot from a camera stream | `image/jpeg` |
+
+### Query Parameters
+
+| Parameter | Applicable Endpoint | Required | Default | Accepted Values / Description |
+| --- | --- | --- | --- | --- |
+| `cam_url` | Both | Yes | None | RTSP or RTMP source URL |
+| `cam_type` | HTTP-FLV | No | Auto-detected | `rtsp-tcp`, `rtsp-udp`, `rtmp` |
+| `allow_h265` | HTTP-FLV | No | `true` | `true`, `1`, `True` enable HEVC output; other nonempty values disable it |
+| `time` | Both | Conditional | None | Integer Unix timestamp in seconds |
+| `md5` | Both | Conditional | None | 32-character lowercase hexadecimal authentication signature |
+
+When `cam_type` is omitted, RTSP sources use `rtsp-tcp`,
+while RTMP sources use `rtmp`.
+
+When `allow_h265=false`, HEVC video is transcoded to H.264
+for improved player compatibility.
+
+The snapshot endpoint uses TCP transport for RTSP sources.
+The `cam_type` and `allow_h265` parameters do not apply
+to snapshot requests.
+
+The `time` and `md5` parameters are required only when
+authentication is enabled. Camera URLs containing special
+characters must be URL-encoded.
+
+### HTTP Responses and Error Handling
+
+| Status | Endpoint | Description |
+| --- | --- | --- |
+| `200 OK` | HTTP-FLV | HTTP-FLV streaming response initiated |
+| `200 OK` | Snapshot | JPEG image successfully captured |
+| `403 Forbidden` | Both | Authentication failed |
+| `404 Not Found` | HTTP-FLV | Missing `cam_url`, invalid path, unsupported request method, or invalid `cam_type` |
+| `404 Not Found` | Snapshot | Missing `cam_url` or snapshot capture failed within the 5-second timeout |
+| `405 Method Not Allowed` | Snapshot | Unsupported HTTP method |
+
+For HTTP-FLV, upstream connection or decoding failures
+may occur after the HTTP 200 response has been sent.
+The connection is closed if no media data is received
+for more than 8 seconds.
+
+### Request Examples
+
+**HTTP-FLV with HEVC output enabled:**
+
+    http://localhost:8005/?cam_url=rtsp://camera/live&allow_h265=true
+
+**HTTP-FLV with H.264 fallback:**
+
+    http://localhost:8005/?cam_url=rtsp://camera/live&allow_h265=false
+
+**RTSP over UDP:**
+
+    http://localhost:8005/?cam_url=rtsp://camera/live&cam_type=rtsp-udp
+
+**JPEG snapshot:**
+
+    http://localhost:8006/snapshot?cam_url=rtsp://camera/live
+
+These examples assume that authentication is disabled.
+
+
 
 ## Live Streaming via HTTP-FLV
 
